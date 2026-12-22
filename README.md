@@ -140,7 +140,7 @@ Python 3.12+ and Node.js 20.9+ are required.
 
 ```powershell
 uv sync --locked --extra dev
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 uv run --locked --extra dev uvicorn vericlaim.api:app --reload
 ```
 
