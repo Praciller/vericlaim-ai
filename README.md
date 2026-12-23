@@ -139,10 +139,9 @@ See [docs/architecture.md](docs/architecture.md) for responsibilities and persis
 Python 3.12+ and Node.js 20.9+ are required.
 
 ```powershell
-uv venv
-uv pip install -e ".[dev]"
-Copy-Item .env.example .env
-uvicorn vericlaim.api:app --reload
+uv sync --locked --extra dev
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+uv run --locked --extra dev uvicorn vericlaim.api:app --reload
 ```
 
 In another terminal:
