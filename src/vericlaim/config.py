@@ -55,7 +55,9 @@ class Settings(BaseSettings):
     rate_limit_peer_secret: SecretStr | None = None
     run_retention_days: int = Field(default=30, ge=1, le=365)
     run_retention_purge_enabled: bool = True
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     @property
     def live_mode(self) -> bool:
