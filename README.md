@@ -98,6 +98,15 @@ addition to unit tests, static checks and Docker image builds.
 
 Supported verdicts are `SUPPORTED`, `REFUTED`, `MIXED`, `INSUFFICIENT_EVIDENCE`, and `NON_VERIFIABLE`. Confidence means confidence in the verdict given the evidence retrieved by this run, not the probability that the claim is objectively true. Production confidence is currently a deterministic evidence-rule heuristic (including the explicit `MIXED` heuristic value 0.65); it is not calibrated probability.
 
+A claim joined by "and" or "while" is split into parts, and each part is judged only on evidence retrieved for that part. The first matching rule gives the overall verdict:
+
+1. Any part has only contradicting evidence: `REFUTED`.
+2. Any part has both supporting and contradicting evidence: `MIXED`.
+3. Any part has no admissible evidence: `INSUFFICIENT_EVIDENCE`. Evidence for the other parts is still cited, and the summary names the parts without any.
+4. Every part is supported: `SUPPORTED`, or `MIXED` if the claim uses a strong quantifier such as "always".
+
+The final validator recomputes this rule and rejects a run whose label does not match.
+
 Current evidence boundaries:
 
 - **IMPLEMENTED / REPRODUCIBLE:** deterministic/offline fixture mode; bounded

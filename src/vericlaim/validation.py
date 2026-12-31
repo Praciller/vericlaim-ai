@@ -3,6 +3,7 @@ from __future__ import annotations
 from pydantic import ValidationError
 
 from .domain.models import EvidenceStance, VerificationResult
+from .domain.verdicts import final_label, judge_parts
 
 
 class DeterministicValidationError(ValueError):
@@ -61,6 +62,9 @@ def validate_result(result: VerificationResult) -> VerificationResult:
 
     if result.verdict != details.label:
         raise DeterministicValidationError("verdict label differs from verdict details")
+    part_labels = judge_parts(result.atomic_claims, result.evidence, result.assessments)
+    if result.verdict != final_label(result.claim.analysis, part_labels.values()):
+        raise DeterministicValidationError("verdict label is not justified by per-part evidence")
     if result.confidence != details.confidence:
         raise DeterministicValidationError("verdict confidence differs from verdict details")
     if not details.explanation.strip() or result.summary != details.explanation:
