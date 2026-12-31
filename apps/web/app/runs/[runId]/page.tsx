@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { backendAccessHeaders, backendEndpoint } from "../../lib/backend";
 import { ownerAuthorized, privateModeEnabled } from "../../lib/owner-auth";
-import { sanitizeRunArtifact } from "../../lib/run-artifact";
+import { partVerdict, sanitizeRunArtifact, type AtomicVerdict } from "../../lib/run-artifact";
 import { HashAnchorScroll } from "../../components/hash-anchor-scroll";
 
 type AtomicClaim = { atomic_id: string; text: string };
@@ -19,7 +19,7 @@ type PublicRun = {
   run_id: string; status: string; verdict: string; confidence: number;
   original_claim: string; normalized_claim: string; summary: string;
   issue_code?: string | null; conditions: string[]; limitations: string[];
-  atomic_claims: AtomicClaim[]; supporting_evidence: Evidence[];
+  atomic_claims: AtomicClaim[]; atomic_verdicts?: AtomicVerdict[]; supporting_evidence: Evidence[];
   contradicting_evidence: Evidence[]; sources: Source[];
 };
 type GraphNode = {
@@ -88,7 +88,7 @@ export default async function RunArtifactPage({ params }: { params: Promise<{ ru
       {run.issue_code ? <div className="degraded-banner"><strong>{run.issue_code}</strong><span>This operational limitation was persisted with the run.</span></div> : null}
       <p className="lede result-summary">{run.summary}</p>
       <div className="grid overview-grid">
-        <div className="card"><h3>Atomic claims</h3><ul>{run.atomic_claims.map((item) => <li key={item.atomic_id}>{item.text}</li>)}</ul></div>
+        <div className="card"><h3>Atomic claims</h3><ul>{run.atomic_claims.map((item) => <li key={item.atomic_id}>{item.text} <strong>{partVerdict(run.atomic_verdicts, item.atomic_id)}</strong></li>)}</ul></div>
         <div className="card"><h3>Conditions</h3><ul>{(run.conditions.length ? run.conditions : ["No additional conditions recorded."]).map((item) => <li key={item}>{item}</li>)}</ul></div>
         <div className="card"><h3>Limitations</h3><ul>{(run.limitations.length ? run.limitations : ["No additional limitations recorded."]).map((item) => <li key={item}>{item}</li>)}</ul></div>
       </div>

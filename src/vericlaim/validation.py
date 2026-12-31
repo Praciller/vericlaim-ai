@@ -65,6 +65,11 @@ def validate_result(result: VerificationResult) -> VerificationResult:
     part_labels = judge_parts(result.atomic_claims, result.evidence, result.assessments)
     if result.verdict != final_label(result.claim.analysis, part_labels.values()):
         raise DeterministicValidationError("verdict label is not justified by per-part evidence")
+    expected_parts = part_labels if result.claim.analysis.verifiable else {}
+    if [(item.atomic_id, item.verdict) for item in result.atomic_verdicts] != list(
+        expected_parts.items()
+    ):
+        raise DeterministicValidationError("part results differ from per-part evidence")
     if result.confidence != details.confidence:
         raise DeterministicValidationError("verdict confidence differs from verdict details")
     if not details.explanation.strip() or result.summary != details.explanation:

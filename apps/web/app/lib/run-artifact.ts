@@ -4,12 +4,19 @@ export function runArtifactHref(runId: string): string {
   return `/runs/${encodeURIComponent(runId)}`;
 }
 
+export type AtomicVerdict = { atomic_id: string; verdict: string };
+
+/** Runs stored before per-part verdicts existed have none; say so instead of guessing. */
+export function partVerdict(verdicts: AtomicVerdict[] | undefined, atomicId: string): string {
+  return verdicts?.find((item) => item.atomic_id === atomicId)?.verdict ?? "NOT RECORDED";
+}
+
 type RunLike = Record<string, unknown> & { run_id: string };
 
 const PUBLIC_RUN_FIELDS = [
   "run_id", "status", "issue_code", "original_claim", "normalized_claim",
   "verdict", "confidence", "summary", "conditions", "limitations",
-  "atomic_claims", "supporting_evidence",
+  "atomic_claims", "atomic_verdicts", "supporting_evidence",
   "contradicting_evidence", "sources",
 ] as const;
 

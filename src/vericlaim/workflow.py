@@ -19,6 +19,7 @@ from .domain.models import (
     AgentRun,
     AtomicClaim,
     AtomicClaimCandidate,
+    AtomicVerdict,
     Claim,
     Evidence,
     EvidenceAssessment,
@@ -59,6 +60,7 @@ class WorkflowState:
     run_id: str = field(default_factory=lambda: f"run-{uuid4().hex}")
     claim: Claim | None = None
     atomic_claims: list[AtomicClaim] = field(default_factory=list)
+    atomic_verdicts: list[AtomicVerdict] = field(default_factory=list)
     queries: list[SearchQuery] = field(default_factory=list)
     sources: list[Source] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
@@ -685,6 +687,10 @@ class VerificationWorkflow:
             )
             return state
         part_labels = judge_parts(state.atomic_claims, state.evidence, state.assessments)
+        state.atomic_verdicts = [
+            AtomicVerdict(atomic_id=atomic_id, verdict=part)
+            for atomic_id, part in part_labels.items()
+        ]
         label = combine_parts(part_labels.values())
         supports = self._citations(state, EvidenceStance.SUPPORTS)
         contradicts = self._citations(state, EvidenceStance.CONTRADICTS)
@@ -832,6 +838,7 @@ class VerificationWorkflow:
             issue_code=state.issue_code,
             claim=state.claim,
             atomic_claims=state.atomic_claims,
+            atomic_verdicts=state.atomic_verdicts,
             queries=state.queries,
             sources=state.sources,
             evidence=state.evidence,

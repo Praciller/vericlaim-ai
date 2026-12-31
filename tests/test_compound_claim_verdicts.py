@@ -5,7 +5,8 @@ import json
 import pytest
 
 from vericlaim.config import Settings
-from vericlaim.domain.models import VerdictLabel
+from vericlaim.db import Database
+from vericlaim.domain.models import PublicRunResponse, VerdictLabel, VerificationResult
 from vericlaim.providers.base import ProviderRequest, ProviderResponse
 from vericlaim.providers.router import ProviderRouter
 from vericlaim.retrieval.base import RetrievedRecord
@@ -70,6 +71,10 @@ def verify(caching: list[str], sharding: list[str], claim: str = CLAIM):
     return VerificationWorkflow(settings, router=router, retrievers=[records]).verify(
         {"claim": claim}
     )
+
+
+def part_verdicts(result) -> dict[str, str]:
+    return {item.atomic_id: item.verdict.value for item in result.atomic_verdicts}
 
 
 def cited_parts(result) -> set[str]:
@@ -141,3 +146,51 @@ def test_validator_rejects_a_label_the_parts_do_not_justify(caching, sharding, f
 
     with pytest.raises(DeterministicValidationError, match="per-part evidence"):
         validate_result(invalid)
+
+
+@pytest.mark.parametrize(
+    ("caching", "sharding", "expected"),
+    [
+        (["SUPPORTS"], [], {"C1": "SUPPORTED", "C2": "INSUFFICIENT_EVIDENCE"}),
+        (["SUPPORTS"], ["SUPPORTS"], {"C1": "SUPPORTED", "C2": "SUPPORTED"}),
+        (["SUPPORTS"], ["CONTRADICTS"], {"C1": "SUPPORTED", "C2": "REFUTED"}),
+        ([], [], {"C1": "INSUFFICIENT_EVIDENCE", "C2": "INSUFFICIENT_EVIDENCE"}),
+    ],
+)
+def test_each_part_result_is_stored_and_public(caching, sharding, expected):
+    result = verify(caching, sharding)
+    database = Database("sqlite:///:memory:")
+    database.init()
+    database.save(result)
+    stored = database.get(result.run_id)
+
+    assert part_verdicts(result) == expected
+    assert part_verdicts(stored) == expected
+    assert part_verdicts(PublicRunResponse.from_result(stored)) == expected
+
+
+def test_non_verifiable_claim_has_no_part_results():
+    result = verify(["SUPPORTS"], ["SUPPORTS"], claim=f"{PART_A} and {PART_B} best")
+
+    assert result.verdict == VerdictLabel.NON_VERIFIABLE
+    assert result.atomic_verdicts == []
+
+
+@pytest.mark.parametrize("change", ["omit", "relabel"])
+def test_validator_rejects_part_results_that_differ_from_the_evidence(change):
+    result = verify(["SUPPORTS"], [])
+    first, second = result.atomic_verdicts
+    altered = {
+        "omit": [first],
+        "relabel": [first, second.model_copy(update={"verdict": VerdictLabel.SUPPORTED})],
+    }[change]
+
+    with pytest.raises(DeterministicValidationError, match="part results differ"):
+        validate_result(result.model_copy(update={"atomic_verdicts": altered}))
+
+
+def test_runs_stored_before_part_results_existed_still_load():
+    payload = verify(["SUPPORTS"], ["SUPPORTS"]).model_dump(mode="json")
+    payload.pop("atomic_verdicts")
+
+    assert VerificationResult.model_validate(payload).atomic_verdicts == []

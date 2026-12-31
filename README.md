@@ -105,7 +105,7 @@ A claim joined by "and" or "while" is split into parts, and each part is judged 
 3. Any part has no admissible evidence: `INSUFFICIENT_EVIDENCE`. Evidence for the other parts is still cited, and the summary names the parts without any.
 4. Every part is supported: `SUPPORTED`, or `MIXED` if the claim uses a strong quantifier such as "always".
 
-The final validator recomputes this rule and rejects a run whose label does not match.
+Each run also returns `atomic_verdicts`, the verdict for each part, and the web app shows it beside the part. The final validator recomputes this rule and rejects a run whose label does not match.
 
 Current evidence boundaries:
 

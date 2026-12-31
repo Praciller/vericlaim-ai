@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hashTargetId } from "./hash-target.ts";
-import { FIXTURE_DEMO_CLAIM, runArtifactHref, sanitizeRunArtifact, sanitizeVerificationResponse } from "./run-artifact.ts";
+import { FIXTURE_DEMO_CLAIM, partVerdict, runArtifactHref, sanitizeRunArtifact, sanitizeVerificationResponse } from "./run-artifact.ts";
 
 const unsafeRun = {
   run_id: "run-123", status: "COMPLETED", original_claim: "RAG eliminates hallucinations.",
   normalized_claim: "RAG eliminates hallucinations.", verdict: "REFUTED", confidence: 0.9,
   summary: "Evidence contradicts the absolute claim.", conditions: ["Fixture evidence only."],
   limitations: ["Bounded demo."], atomic_claims: [{ atomic_id: "a1", text: "RAG eliminates hallucinations." }],
+  atomic_verdicts: [{ atomic_id: "a1", verdict: "REFUTED" }],
   evidence: [{ internal: "raw evidence aggregate" }], supporting_evidence: [], contradicting_evidence: [], sources: [],
   assessments: [{ rationale: "internal assessment rationale" }],
   agent_runs: [{ provider: "secret-provider", error: "internal detail" }],
@@ -54,4 +55,15 @@ test("browser verification responses use the public allowlist", () => {
 test("browser verification sanitizer rejects responses without a run id", () => {
   assert.equal(sanitizeVerificationResponse({ provider_usage: [{ total_tokens: 99 }] }), null);
   assert.equal(sanitizeVerificationResponse(null), null);
+});
+
+test("each part keeps its own verdict through the public allowlist", () => {
+  const response = sanitizeVerificationResponse(unsafeRun);
+  assert.deepEqual(response?.atomic_verdicts, unsafeRun.atomic_verdicts);
+  assert.equal(partVerdict(unsafeRun.atomic_verdicts, "a1"), "REFUTED");
+});
+
+test("parts without a stored verdict are labelled, not guessed", () => {
+  assert.equal(partVerdict(undefined, "a1"), "NOT RECORDED");
+  assert.equal(partVerdict([], "a1"), "NOT RECORDED");
 });
