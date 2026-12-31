@@ -194,7 +194,7 @@ See [docs/evaluation.md](docs/evaluation.md) for dataset versioning, label mappi
 
 ## Providers and free-tier routing
 
-Copy `.env.example` to `.env`. `MOCK_PROVIDER_ENABLED=true` is the safe default. Only add provider keys you are authorized to use; `.env` remains ignored and local-only.
+Copy `.env.example` to `.env`. `MOCK_PROVIDER_ENABLED=true` is the offline default. Live mode means any live provider flag, `LIVE_RETRIEVAL_ENABLED=true`, or `APP_ENV=production`/`staging` without `PUBLIC_DEMO_ONLY=true`. In live mode the mock provider is never used: startup fails if `MOCK_PROVIDER_ENABLED=true` or `DEFAULT_PROVIDER=mock` is set, and an unset `MOCK_PROVIDER_ENABLED` becomes false. Set `MOCK_PROVIDER_ENABLED=false` and a live `DEFAULT_PROVIDER` before enabling a provider. Only add provider keys you are authorized to use; `.env` remains ignored and local-only.
 Provider keys are loaded as redacted `SecretStr` values and are unwrapped only at
 the outbound provider boundary. Do not log `Settings`, serialize raw settings,
 or place replacement credentials in Git. Rotate and revoke any key exposed during

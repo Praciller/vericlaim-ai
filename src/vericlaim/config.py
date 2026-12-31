@@ -4,10 +4,21 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+LIVE_FLAGS = (
+    "live_retrieval_enabled",
+    "gemini_enabled",
+    "cerebras_enabled",
+    "groq_enabled",
+    "openrouter_enabled",
+    "okmd_enabled",
+    "thaillm_enabled",
+)
+
 
 class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "sqlite:///./data/vericlaim.db"
+    # When unset, this resolves to false in live mode; see resolve_mock_provider.
     mock_provider_enabled: bool = True
     live_retrieval_enabled: bool = False
     public_demo_only: bool = False
@@ -45,6 +56,32 @@ class Settings(BaseSettings):
     run_retention_days: int = Field(default=30, ge=1, le=365)
     run_retention_purge_enabled: bool = True
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    @property
+    def live_mode(self) -> bool:
+        """True when a run may be presented as real evidence rather than a fixture demo."""
+        hosted = self.app_env.lower() in ("production", "staging")
+        return any(getattr(self, name) for name in LIVE_FLAGS) or (
+            hosted and not self.public_demo_only
+        )
+
+    @model_validator(mode="after")
+    def resolve_mock_provider(self) -> Self:
+        # Demo mode reports its own conflicts in require_secret_for_database_rate_limit.
+        if self.public_demo_only or not self.live_mode:
+            return self
+        if "mock_provider_enabled" not in self.model_fields_set:
+            self.mock_provider_enabled = False
+        if self.mock_provider_enabled:
+            raise ValueError(
+                "MOCK_PROVIDER_ENABLED=true conflicts with live mode (a live provider, live "
+                "retrieval, or a non-demo production/staging API); set it to false"
+            )
+        if self.default_provider == "mock" and "default_provider" in self.model_fields_set:
+            raise ValueError(
+                "DEFAULT_PROVIDER=mock conflicts with live mode; name a live provider or unset it"
+            )
+        return self
 
     @model_validator(mode="after")
     def require_secret_for_database_rate_limit(self) -> Self:

@@ -33,7 +33,7 @@ TASK_FALLBACKS = {
     "critique": ("okmd", "openrouter"),
 }
 
-PROVIDER_ORDER = ("mock", "groq", "gemini", "okmd", "thaillm", "openrouter", "cerebras")
+PROVIDER_ORDER = ("groq", "gemini", "okmd", "thaillm", "openrouter", "cerebras", "mock")
 
 
 @dataclass
@@ -68,6 +68,11 @@ class ProviderRouter:
         self.providers: dict[str, LLMProvider] = (
             providers if providers is not None else self._build_providers()
         )
+        if settings.live_mode:
+            # Settings already reject this; also cover providers injected by a caller.
+            self.providers = {
+                name: provider for name, provider in self.providers.items() if name != "mock"
+            }
         self.fallbacks = [name for name in PROVIDER_ORDER if name in self.providers]
         self._last_status: dict[str, str] = {}
         self._quota: dict[str, tuple[int | None, int | None]] = {}

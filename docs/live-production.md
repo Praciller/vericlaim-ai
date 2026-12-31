@@ -55,8 +55,8 @@ branches or export/restore to Production.
 | `APP_ENV` | `production` |
 | `PUBLIC_DEMO_ONLY` | `false` |
 | `API_ACCESS_TOKEN` | unique 32+ character secret |
-| `MOCK_PROVIDER_ENABLED` | `false` for real evidence mode |
-| `DEFAULT_PROVIDER` | `gemini` when enabled |
+| `MOCK_PROVIDER_ENABLED` | `false`; the API refuses to start if it is `true` here |
+| `DEFAULT_PROVIDER` | `gemini` when enabled; `mock` stops startup |
 | `LIVE_RETRIEVAL_ENABLED` | `true` |
 | `GEMINI_ENABLED` | `true`, after a live free-quota check |
 | `GEMINI_API_KEY` | server-only API key from a genuinely ongoing free tier |

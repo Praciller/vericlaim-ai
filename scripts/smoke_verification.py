@@ -46,7 +46,10 @@ def main() -> int:
     claim = args.claim or PRESETS[args.preset]
 
     # The script is the explicit live boundary: normal settings remain fixture/offline-first.
-    settings = Settings(live_retrieval_enabled=True, mock_provider_enabled=False)
+    # Both mock settings are overridden because a local .env usually carries the offline values.
+    settings = Settings(
+        live_retrieval_enabled=True, mock_provider_enabled=False, default_provider="gemini"
+    )
     router = ProviderRouter(settings)
     workflow = VerificationWorkflow(settings, router=router)
     result = workflow.verify(VerificationRequest(claim=claim))

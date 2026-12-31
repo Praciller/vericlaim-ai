@@ -36,7 +36,7 @@ class ExternalRecords:
 
 
 class StanceProvider:
-    name = "mock"
+    name = "groq"
     model = "stance-test"
     supports_structured_output = True
 
@@ -62,9 +62,9 @@ class StanceProvider:
 
 
 def external_result(claim: str, excerpt: str, stance: str = "SUPPORTS", invalid: bool = False):
-    settings = Settings(mock_provider_enabled=True, live_retrieval_enabled=True)
+    settings = Settings(mock_provider_enabled=False, live_retrieval_enabled=True)
     provider = StanceProvider(stance, invalid)
-    router = ProviderRouter(settings, providers={"mock": provider})
+    router = ProviderRouter(settings, providers={"groq": provider})
     return VerificationWorkflow(
         settings, router=router, retrievers=[ExternalRecords(excerpt)]
     ).verify({"claim": claim})
