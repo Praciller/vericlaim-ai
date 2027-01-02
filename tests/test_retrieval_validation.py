@@ -115,7 +115,7 @@ class WeakAbstractSource:
 
 
 def test_live_mode_keeps_metadata_only_records_out_of_evidence():
-    settings = Settings(live_retrieval_enabled=True, mock_provider_enabled=True)
+    settings = Settings(live_retrieval_enabled=True, mock_provider_enabled=False)
     workflow = VerificationWorkflow(
         settings,
         ProviderRouter(settings),
@@ -128,7 +128,7 @@ def test_live_mode_keeps_metadata_only_records_out_of_evidence():
 
 
 def test_weaker_abstract_does_not_support_strong_quantifier():
-    settings = Settings(live_retrieval_enabled=True, mock_provider_enabled=True)
+    settings = Settings(live_retrieval_enabled=True, mock_provider_enabled=False)
     workflow = VerificationWorkflow(
         settings,
         ProviderRouter(settings),

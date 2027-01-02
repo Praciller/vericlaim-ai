@@ -5,6 +5,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from typing import Any, cast
 from uuid import uuid4
 
@@ -18,6 +19,7 @@ from .domain.models import (
     AgentRun,
     AtomicClaim,
     AtomicClaimCandidate,
+    AtomicVerdict,
     Claim,
     Evidence,
     EvidenceAssessment,
@@ -37,6 +39,7 @@ from .domain.models import (
     VerificationResult,
     utc_now,
 )
+from .domain.verdicts import combine_parts, judge_parts
 from .providers.base import ProviderException, ProviderResponse
 from .providers.router import ProviderCallBudget, ProviderRouter
 from .retrieval.adapters import CrossrefSource, OpenAlexSource, RetrievalError
@@ -57,6 +60,7 @@ class WorkflowState:
     run_id: str = field(default_factory=lambda: f"run-{uuid4().hex}")
     claim: Claim | None = None
     atomic_claims: list[AtomicClaim] = field(default_factory=list)
+    atomic_verdicts: list[AtomicVerdict] = field(default_factory=list)
     queries: list[SearchQuery] = field(default_factory=list)
     sources: list[Source] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
@@ -72,6 +76,7 @@ class WorkflowState:
 
 class VerificationWorkflow:
     MAX_EVIDENCE_EXCERPT = 700
+    MAX_CITATIONS_PER_SIDE = 3
 
     def __init__(
         self,
@@ -629,6 +634,21 @@ class VerificationWorkflow:
             )
         return state
 
+    @classmethod
+    def _citations(cls, state: WorkflowState, stance: EvidenceStance) -> list[str]:
+        """Pick bounded citations one part at a time so no part crowds out another."""
+        matching = {item.evidence_id for item in state.assessments if item.stance == stance}
+        by_part = [
+            [
+                item.evidence_id
+                for item in state.evidence
+                if item.atomic_id == atomic.atomic_id and item.evidence_id in matching
+            ]
+            for atomic in state.atomic_claims
+        ]
+        in_turn = [item for row in zip_longest(*by_part) for item in row if item is not None]
+        return in_turn[: cls.MAX_CITATIONS_PER_SIDE]
+
     def _judge(self, state: WorkflowState) -> WorkflowState:
         def action() -> None:
             """Judge only from audited evidence and preserve an explicit uncertainty label."""
@@ -666,56 +686,75 @@ class VerificationWorkflow:
                 limitations=["A factual evidence verdict was not attempted."],
             )
             return state
-        supports = [
-            item.evidence_id for item in state.assessments if item.stance == EvidenceStance.SUPPORTS
+        part_labels = judge_parts(state.atomic_claims, state.evidence, state.assessments)
+        state.atomic_verdicts = [
+            AtomicVerdict(atomic_id=atomic_id, verdict=part)
+            for atomic_id, part in part_labels.items()
         ]
-        contradicts = [
-            item.evidence_id
-            for item in state.assessments
-            if item.stance == EvidenceStance.CONTRADICTS
+        label = combine_parts(part_labels.values())
+        supports = self._citations(state, EvidenceStance.SUPPORTS)
+        contradicts = self._citations(state, EvidenceStance.CONTRADICTS)
+        deciding_parts = [
+            item.text for item in state.atomic_claims if part_labels[item.atomic_id] == label
         ]
-        if not supports and not contradicts:
+        compound = len(state.atomic_claims) > 1
+        named_parts = "; ".join(f'"{text}"' for text in deciding_parts)
+        if label == VerdictLabel.INSUFFICIENT_EVIDENCE:
             state.verdict = Verdict(
-                label=VerdictLabel.INSUFFICIENT_EVIDENCE,
+                label=label,
                 confidence=0.2,
-                explanation="No admissible evidence was retrieved for this claim.",
-                missing_evidence=["A traceable source directly addressing the atomic claim."],
+                explanation=(
+                    "Every part of the claim must be supported, and no admissible evidence was "
+                    f"retrieved for: {named_parts}."
+                    if compound
+                    else "No admissible evidence was retrieved for this claim."
+                ),
+                supporting_evidence_ids=supports,
+                missing_evidence=[
+                    f'A traceable source directly addressing: "{text}"' for text in deciding_parts
+                ]
+                if compound
+                else ["A traceable source directly addressing the atomic claim."],
             )
-        elif supports and contradicts:
+        elif label == VerdictLabel.MIXED:
             state.verdict = Verdict(
-                label=VerdictLabel.MIXED,
+                label=label,
                 confidence=MIXED_VERDICT_HEURISTIC_CONFIDENCE,
                 explanation=(
                     "Retrieved evidence contains both supporting and contradicting signals; the "
                     "broad wording is conditional."
+                    + (f" Conflicting evidence concerns: {named_parts}." if compound else "")
                 ),
-                supporting_evidence_ids=supports[:3],
-                contradicting_evidence_ids=contradicts[:3],
+                supporting_evidence_ids=supports,
+                contradicting_evidence_ids=contradicts,
                 conditions=[
                     "Results depend on the evaluated dataset, implementation, and measurement "
                     "protocol."
                 ],
             )
-        elif supports:
+        elif label == VerdictLabel.SUPPORTED:
             state.verdict = Verdict(
-                label=VerdictLabel.SUPPORTED,
+                label=label,
                 confidence=0.7,
                 explanation=(
                     "Retrieved evidence supports the claim under the documented conditions, "
                     "without establishing universal truth."
                 ),
-                supporting_evidence_ids=supports[:3],
+                supporting_evidence_ids=supports,
                 conditions=["Evidence is limited to the retrieved evaluation context."],
             )
         else:
             state.verdict = Verdict(
-                label=VerdictLabel.REFUTED,
+                label=label,
                 confidence=0.82,
                 explanation=(
-                    "Retrieved counter-evidence identifies residual failures or scope limitations "
-                    "inconsistent with the claim's strong wording."
+                    f"Retrieved evidence contradicts part of the claim: {named_parts}."
+                    if compound
+                    else "Retrieved counter-evidence identifies residual failures or scope "
+                    "limitations inconsistent with the claim's strong wording."
                 ),
-                contradicting_evidence_ids=contradicts[:3],
+                supporting_evidence_ids=supports,
+                contradicting_evidence_ids=contradicts,
             )
         judge_candidate = self._validated_advisory(judge_advisory, TypeAdapter(Verdict))
         if self._has_candidate(judge_advisory) and judge_candidate is None:
@@ -799,6 +838,7 @@ class VerificationWorkflow:
             issue_code=state.issue_code,
             claim=state.claim,
             atomic_claims=state.atomic_claims,
+            atomic_verdicts=state.atomic_verdicts,
             queries=state.queries,
             sources=state.sources,
             evidence=state.evidence,

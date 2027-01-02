@@ -196,3 +196,16 @@ def test_readiness_failure_does_not_expose_exception_text(
     assert response.status_code == 503
     assert GEMINI_SECRET not in response.text
     assert response.json()["detail"]["checks"]["issues"] == ["database_unavailable"]
+
+
+def test_conflicting_settings_error_does_not_include_any_part_of_a_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Pydantic truncates the middle of its input dump, so keep the key at the visible edge.
+    for provider in ("GEMINI", "GROQ", "CEREBRAS", "OPENROUTER", "OKMD", "THAILLM"):
+        monkeypatch.delenv(f"{provider}_ENABLED", raising=False)
+    monkeypatch.setenv("THAILLM_API_KEY", "k9z")
+    with pytest.raises(ValidationError) as raised:
+        Settings(_env_file=None, mock_provider_enabled=True, live_retrieval_enabled=True)
+
+    assert "k9z" not in str(raised.value)

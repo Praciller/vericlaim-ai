@@ -98,6 +98,15 @@ addition to unit tests, static checks and Docker image builds.
 
 Supported verdicts are `SUPPORTED`, `REFUTED`, `MIXED`, `INSUFFICIENT_EVIDENCE`, and `NON_VERIFIABLE`. Confidence means confidence in the verdict given the evidence retrieved by this run, not the probability that the claim is objectively true. Production confidence is currently a deterministic evidence-rule heuristic (including the explicit `MIXED` heuristic value 0.65); it is not calibrated probability.
 
+A claim joined by "and" or "while" is split into parts, and each part is judged only on evidence retrieved for that part. The first matching rule gives the overall verdict:
+
+1. Any part has only contradicting evidence: `REFUTED`.
+2. Any part has both supporting and contradicting evidence: `MIXED`.
+3. Any part has no admissible evidence: `INSUFFICIENT_EVIDENCE`. Evidence for the other parts is still cited, and the summary names the parts without any.
+4. Every part is supported: `SUPPORTED`, or `MIXED` if the claim uses a strong quantifier such as "always".
+
+Each run also returns `atomic_verdicts`, the verdict for each part, and the web app shows it beside the part. The final validator recomputes this rule and rejects a run whose label does not match.
+
 Current evidence boundaries:
 
 - **IMPLEMENTED / REPRODUCIBLE:** deterministic/offline fixture mode; bounded
@@ -185,7 +194,7 @@ See [docs/evaluation.md](docs/evaluation.md) for dataset versioning, label mappi
 
 ## Providers and free-tier routing
 
-Copy `.env.example` to `.env`. `MOCK_PROVIDER_ENABLED=true` is the safe default. Only add provider keys you are authorized to use; `.env` remains ignored and local-only.
+Copy `.env.example` to `.env`. `MOCK_PROVIDER_ENABLED=true` is the offline default. Live mode means any live provider flag, `LIVE_RETRIEVAL_ENABLED=true`, or `APP_ENV=production`/`staging` without `PUBLIC_DEMO_ONLY=true`. In live mode the mock provider is never used: startup fails if `MOCK_PROVIDER_ENABLED=true` or `DEFAULT_PROVIDER=mock` is set, and an unset `MOCK_PROVIDER_ENABLED` becomes false. Set `MOCK_PROVIDER_ENABLED=false` and a live `DEFAULT_PROVIDER` before enabling a provider. Only add provider keys you are authorized to use; `.env` remains ignored and local-only.
 Provider keys are loaded as redacted `SecretStr` values and are unwrapped only at
 the outbound provider boundary. Do not log `Settings`, serialize raw settings,
 or place replacement credentials in Git. Rotate and revoke any key exposed during

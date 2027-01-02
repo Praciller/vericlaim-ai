@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FIXTURE_DEMO_CLAIM, runArtifactHref } from "./lib/run-artifact";
+import { FIXTURE_DEMO_CLAIM, partVerdict, runArtifactHref, type AtomicVerdict } from "./lib/run-artifact";
 
 type EvidenceStance = "SUPPORTS" | "CONTRADICTS" | "NEUTRAL";
 type Evidence = {
@@ -36,6 +36,7 @@ type Result = {
   conditions: string[];
   limitations: string[];
   atomic_claims: { atomic_id: string; text: string }[];
+  atomic_verdicts?: AtomicVerdict[];
   supporting_evidence: Evidence[];
   contradicting_evidence: Evidence[];
   sources: Source[];
@@ -224,7 +225,7 @@ export default function Home() {
       <div className="result-head"><div><div className="eyebrow">Persisted run {mutation.data.run_id}</div><h2 id="run-result-title" className="verdict">{mutation.data.verdict}</h2></div><div className="result-meta"><span className={`run-status ${mutation.data.status.toLowerCase()}`}>{mutation.data.status}</span><span>Heuristic score: {(mutation.data.confidence * 100).toFixed(0)}% · Fixed by verdict rules; not calibrated and not a probability of truth.</span></div></div>
       {mutation.data.issue_code ? <div className="degraded-banner" role="status"><strong>{mutation.data.issue_code}</strong><span>{issueDescription(mutation.data.issue_code)}</span></div> : null}
       <p className="lede result-summary">{mutation.data.summary}</p><p className="artifact-link"><a href={runArtifactHref(mutation.data.run_id)}>{mode === "fixture" ? "Open shareable demo artifact" : "Open persisted run artifact"}</a><span>Loads persisted evidence without rerunning verification.</span></p>
-      <div className="grid overview-grid"><div className="card"><h3>Atomic claims</h3><ul>{mutation.data.atomic_claims.map((item) => <li key={item.atomic_id}>{item.text}</li>)}</ul></div><div className="card"><h3>Conditions</h3><ul>{(mutation.data.conditions.length ? mutation.data.conditions : ["No additional conditions recorded."]).map((item) => <li key={item}>{item}</li>)}</ul></div><div className="card"><h3>Limitations</h3><ul>{(mutation.data.limitations.length ? mutation.data.limitations : ["No additional limitations recorded."]).map((item) => <li key={item}>{item}</li>)}</ul></div></div>
+      <div className="grid overview-grid"><div className="card"><h3>Atomic claims</h3><ul>{mutation.data.atomic_claims.map((item) => <li key={item.atomic_id}>{item.text} <strong>{partVerdict(mutation.data.atomic_verdicts, item.atomic_id)}</strong></li>)}</ul></div><div className="card"><h3>Conditions</h3><ul>{(mutation.data.conditions.length ? mutation.data.conditions : ["No additional conditions recorded."]).map((item) => <li key={item}>{item}</li>)}</ul></div><div className="card"><h3>Limitations</h3><ul>{(mutation.data.limitations.length ? mutation.data.limitations : ["No additional limitations recorded."]).map((item) => <li key={item}>{item}</li>)}</ul></div></div>
       {graphQuery.data ? <EvidenceGraphView graph={graphQuery.data} /> : <section className="card graph-loading" aria-live="polite">{graphQuery.isLoading ? "Loading persisted evidence graph…" : "Evidence graph could not be loaded; the run result remains available above."}</section>}
       <div className="grid evidence-grid"><div className="card"><h3>Supporting evidence</h3>{mutation.data.supporting_evidence.length ? mutation.data.supporting_evidence.map((item) => <div className="source" key={item.evidence_id}><p>{item.excerpt}</p><small>{item.provenance} · {item.evidence_level}</small></div>) : <p>No supporting evidence was cited.</p>}</div><div className="card"><h3>Contradicting evidence</h3>{mutation.data.contradicting_evidence.length ? mutation.data.contradicting_evidence.map((item) => <div className="source" key={item.evidence_id}><p>{item.excerpt}</p><small>{item.provenance} · {item.evidence_level}</small></div>) : <p>No contradicting evidence was cited.</p>}</div><div className="card"><h3>Sources</h3>{mutation.data.sources.length ? mutation.data.sources.map((source) => <details className="source" key={source.source_id}><summary>{source.title}</summary><p>{source.abstract ?? "No abstract was stored for this source."}</p><small>{source.source_type} · {source.evidence_level} · {source.provenance}</small>{source.url?.startsWith("http") ? <a href={source.url} target="_blank" rel="noreferrer">Open source</a> : null}</details>) : <p>No source records were retained.</p>}</div></div>
       <p className="meta claim-metadata">Original: {mutation.data.original_claim}<br />Normalized: {mutation.data.normalized_claim}</p>

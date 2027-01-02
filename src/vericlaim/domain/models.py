@@ -94,6 +94,15 @@ class AtomicClaim(BaseModel):
     conditions: list[str] = Field(default_factory=list)
 
 
+class AtomicVerdict(BaseModel):
+    """The verdict for one part of a claim, judged only on that part's evidence."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    atomic_id: str
+    verdict: VerdictLabel
+
+
 class SearchQuery(BaseModel):
     query_id: str
     atomic_id: str
@@ -234,6 +243,8 @@ class VerificationResult(BaseModel):
     issue_code: RunIssueCode | None = None
     claim: Claim
     atomic_claims: list[AtomicClaim]
+    # Empty for non-verifiable claims and for runs stored before this field existed.
+    atomic_verdicts: list[AtomicVerdict] = Field(default_factory=list)
     queries: list[SearchQuery]
     sources: list[Source]
     evidence: list[Evidence]
@@ -263,6 +274,7 @@ class PublicRunResponse(BaseModel):
     summary: str
     issue_code: RunIssueCode | None
     atomic_claims: list[AtomicClaim]
+    atomic_verdicts: list[AtomicVerdict] = Field(default_factory=list)
     sources: list[Source]
     supporting_evidence: list[Evidence]
     contradicting_evidence: list[Evidence]
@@ -281,6 +293,7 @@ class PublicRunResponse(BaseModel):
             summary=result.summary,
             issue_code=result.issue_code,
             atomic_claims=result.atomic_claims,
+            atomic_verdicts=result.atomic_verdicts,
             sources=result.sources,
             supporting_evidence=result.supporting_evidence,
             contradicting_evidence=result.contradicting_evidence,
